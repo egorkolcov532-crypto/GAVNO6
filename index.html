@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GAVNO6 - Prototype</title>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; background-color: #222; touch-action: none; }
+        canvas { display: block; }
+        /* Стили для кнопок управления */
+        .controls { position: absolute; bottom: 20px; width: 100%; display: flex; justify-content: space-between; padding: 0 20px; box-sizing: border-box; pointer-events: none;}
+        .d-pad { display: grid; grid-template-columns: 60px 60px 60px; grid-template-rows: 60px 60px 60px; gap: 5px; pointer-events: auto;}
+        .btn { background: rgba(255,255,255,0.3); border: 2px solid rgba(255,255,255,0.6); border-radius: 10px; display: flex; justify-content: center; align-items: center; color: white; font-size: 24px; user-select: none; }
+        .btn:active { background: rgba(255,255,255,0.6); }
+        .up { grid-column: 2; grid-row: 1; }
+        .left { grid-column: 1; grid-row: 2; }
+        .right { grid-column: 3; grid-row: 2; }
+        .down { grid-column: 2; grid-row: 3; }
+        .action-btn { width: 80px; height: 80px; border-radius: 50%; background: rgba(255,0,0,0.4); border: 2px solid rgba(255,0,0,0.8); color: white; display: flex; justify-content: center; align-items: center; font-weight: bold; pointer-events: auto; margin-top: auto; margin-bottom: 20px;}
+        .action-btn:active { background: rgba(255,0,0,0.8); }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="controls">
+        <div class="d-pad">
+            <div class="btn up" ontouchstart="move('up', true)" ontouchend="move('up', false)" onmousedown="move('up', true)" onmouseup="move('up', false)">▲</div>
+            <div class="btn left" ontouchstart="move('left', true)" ontouchend="move('left', false)" onmousedown="move('left', true)" onmouseup="move('left', false)">◀</div>
+            <div class="btn right" ontouchstart="move('right', true)" ontouchend="move('right', false)" onmousedown="move('right', true)" onmouseup="move('right', false)">▶</div>
+            <div class="btn down" ontouchstart="move('down', true)" ontouchend="move('down', false)" onmousedown="move('down', true)" onmouseup="move('down', false)">▼</div>
+        </div>
+        <div class="action-btn" ontouchstart="stealCar()" onmousedown="stealCar()">УГНАТЬ</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Настройка размера экрана
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Объект игрока
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            size: 30,
+            speed: 4,
+            color: '#00ff00', // Зеленый (как CJ)
+            inCar: false
+        };
+
+        // Объект машины (просто стоит на карте)
+        const car = {
+            x: canvas.width / 2 + 100,
+            y: canvas.height / 2 - 100,
+            w: 60,
+            h: 30,
+            color: '#ff0000', // Красная
+            stolen: false
+        };
+
+        // Управление
+        const keys = { up: false, down: false, left: false, right: false };
+        
+        function move(dir, isPressed) {
+            keys[dir] = isPressed;
+        }
+
+        // Логика угона машины
+        function stealCar() {
+            // Проверяем расстояние между игроком и машиной
+            const dist = Math.hypot(player.x - car.x, player.y - car.y);
+            
+            if (!player.inCar && dist < 80) {
+                player.inCar = true;
+                player.color = '#ff0000'; // Игрок становится красным (сливается с машиной)
+                player.speed = 8; // В машине быстрее
+                alert("Успех! Вы угнали тачку. Теперь вы быстрее.");
+            } else if (player.inCar) {
+                player.inCar = false;
+                player.color = '#00ff00';
+                player.speed = 4;
+                alert("Вы вышли из машины.");
+            }
+        }
+
+        // Отрисовка игры
+        function update() {
+            // Движение игрока
+            if (keys.up) player.y -= player.speed;
+            if (keys.down) player.y += player.speed;
+            if (keys.left) player.x -= player.speed;
+            if (keys.right) player.x += player.speed;
+
+            // Границы экрана
+            if (player.x < 0) player.x = 0;
+            if (player.x > canvas.width) player.x = canvas.width;
+            if (player.y < 0) player.y = 0;
+            if (player.y > canvas.height) player.y = canvas.height;
+
+            // Очистка экрана (серый асфальт)
+            ctx.fillStyle = '#444';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Рисуем дорожную разметку (для атмосферы)
+            ctx.strokeStyle = '#fff';
+            ctx.setLineDash([20, 20]);
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height / 2);
+            ctx.lineTo(canvas.width, canvas.height / 2);
+            ctx.stroke();
+            ctx.setLineDash([]); // Сброс
+
+            // Рисуем машину (если игрок не в ней)
+            if (!player.inCar && !car.stolen) {
+                ctx.fillStyle = car.color;
+                ctx.fillRect(car.x - car.w/2, car.y - car.h/2, car.w, car.h);
+                // Фары
+                ctx.fillStyle = 'yellow';
+                ctx.fillRect(car.x + car.w/2 - 5, car.y - car.h/2 + 5, 5, 5);
+                ctx.fillRect(car.x + car.w/2 - 5, car.y + car.h/2 - 10, 5, 5);
+            }
+
+            // Рисуем игрока
+            ctx.fillStyle = player.color;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.size, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Плавная анимация
+            requestAnimationFrame(update);
+        }
+
+        // Запуск игры
+        update();
+    </script>
+</body>
+</html>
